@@ -262,7 +262,7 @@
 ### 5-3. 取引ステータス管理
 - [x] ステータス遷移: paid→shipped→review_pending→completed（preparing_shipment/delivered を廃止）
 - [x] 取引詳細ページにステータスに応じた次のアクション案内を表示（購入者・出品者それぞれ別メッセージ）
-- [ ] 各ステータス変更時の通知（メール）→ フェーズ6で実装
+- [x] 各ステータス変更時の通知（メール）→ TransactionStatusChangedMail で実装済み
 - [x] 取引キャンセル・返金フロー（PAY.JP refund API連携）
 - [ ] 発送後◯日で自動受取確認（設定期間後）→ 後回し（auto_complete_atカラムは用意済み）
 
@@ -273,6 +273,13 @@
 - [x] 取引詳細のフラッシュメッセージをステータスバナーと区別しやすいデザインに変更（白背景＋左ボーダー＋アイコン）
 - [x] 振込申請機能（WithdrawalRequest: 申請中/処理中/振込完了/却下）
 - [x] 振込先銀行口座の登録（**セキュリティ**: 7桁数字/カタカナ検証、末尾4桁マスク表示）
+- [ ] 振込の自動化（GMOあおぞらネット銀行API連携）→ 後回し（詳細は `tasks/decisions.md` 参照）
+  - [ ] `bank_accounts` テーブルに `bank_code`（金融機関コード4桁）・`branch_code`（支店コード3桁）カラム追加
+  - [ ] 口座登録フォームにコード入力欄追加
+  - [ ] `GmoAozoraService` 実装（OAuth 2.0 認証 + 振込API呼び出し）
+  - [ ] `withdrawal_requests` テーブルに `apply_no`（受付番号）・`transferred_at` カラム追加
+  - [ ] 管理者画面に「振込実行」ボタン（1クリックで GMO API 呼び出し）
+  - [ ] 振込結果の非同期確認（`振込依頼結果照会` APIポーリング）
 
 ### 5-5. テスト（取引・決済）
 - [x] テストカードを使った正常な購入フロー（PayjpServiceをモック化）
@@ -288,21 +295,24 @@
 ## フェーズ6: メッセージ・通知
 
 ### 6-1. 取引内メッセージ
-- [ ] 取引ごとのメッセージスレッド
-- [ ] テキスト送信
-- [ ] 画像送信（発送時の写真等）
-- [ ] 既読表示
+- [x] 取引ごとのメッセージスレッド
+- [x] テキスト送信
+- [x] 画像送信（発送時の写真等）
+- [x] 既読表示（取引詳細を開いた時に相手からの未読を既読に）
 
 ### 6-2. 通知（メール）
-- [ ] 新着メッセージ通知
-- [ ] 取引ステータス変更通知
-- [ ] 商品が売れた通知
-- [ ] いいねした商品の価格変更通知
-- [ ] 通知設定（各通知のON/OFF）
+- [x] 新着メッセージ通知（NewMessageMail）
+- [x] 取引ステータス変更通知（TransactionStatusChangedMail）
+- [x] 商品が売れた通知（LureSoldMail）
+- [x] いいねした商品の価格変更通知（FavoriteLureMarkDownMail）
+- [x] 通知設定（各通知のON/OFF）→ users.notification_settings JSONカラム、マイページ設定画面
 
 ### 6-3. テスト（メッセージ）
-- [ ] 取引外のユーザーへのメッセージ送信不可確認
-- [ ] メッセージ内のXSSインジェクション試行（**セキュリティ**）
+- [x] 取引外のユーザーへのメッセージ送信不可確認（403）
+- [x] メッセージ内のXSSインジェクション試行（Bladeの {{ }} エスケープ確認）
+- 備考: 合計118テスト合格（+MessageTest 17件）
+- 備考: Mailable 4種（NewMessageMail / LureSoldMail / TransactionStatusChangedMail / FavoriteLureMarkDownMail）
+- 備考: MessagePolicy で取引当事者のみ送信可。画像添付は jpeg/png/webp・5MB以下・ランダムファイル名
 
 ---
 
@@ -394,6 +404,8 @@
 - [ ] 環境変数（`.env`）の本番設定確認
 - [ ] `APP_DEBUG=false`（**必須**：本番ではエラー詳細を表示しない）
 - [ ] `APP_ENV=production`の設定
+- [ ] `QUEUE_CONNECTION=database`に変更（**必須**：ローカルは`sync`だが本番は非同期処理に切り替える）
+- [ ] キュートワーカーの常駐設定（さくらのcronで`php artisan queue:work --stop-when-empty`を定期実行、または supervisor で常駐化）→ これがないとメール通知が送信されない
 - [ ] キャッシュの有効化（`php artisan optimize`）
 - [ ] ファイル・ディレクトリのパーミッション確認
 

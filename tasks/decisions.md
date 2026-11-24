@@ -125,6 +125,91 @@
 |---|---|---|
 | 修正箇所 | `navigation.blade.php` のログアウトリンクの `href="/logout"` → `href="#"` に変更 | `x-dropdown-link` は `<a>` タグとして描画されるため、URLを直接入力・右クリックで開くとGETリクエストが発生しエラーになる。`onclick` による POST 送信だけで動作させる |
 
+### キュー設定: ローカルは sync、本番は database + queue:work
+| 環境 | QUEUE_CONNECTION | 理由・注意点 |
+|---|---|---|
+| ローカル開発 | `sync` | メール送信が即時実行されMailpitで確認しやすい。キューワーカー常駐不要 |
+| 本番（さくらのサーバ） | `database` | ジョブをDBに積み、`php artisan queue:work` を常駐させて非同期処理する |
+| 本番の必須作業 | — | さくらのサーバのcron設定で `php artisan queue:work --stop-when-empty` を定期実行するか、スーパーバイザーで常駐化する |
+| 切り替え箇所 | `.env` の `QUEUE_CONNECTION=` 1行のみ | 本番デプロイ時に忘れないこと。`sync` のまま本番にデプロイするとメールが同期的に送信されレスポンスが遅くなる |
+
+---
+
+### メッセージ画像添付機能: 現時点では UI を非公開
+| 項目 | 決定内容 | 理由 |
+|---|---|---|
+| 現在の状態 | **UI非公開**（バックエンドコードは実装済み） | 現フェーズでは不要と判断。将来的に採用する可能性があるためコードは残す |
+| 残存コードの場所 | `app/Http/Controllers/MessageController.php`（画像保存処理）<br>`app/Http/Requests/SendMessageRequest.php`（image バリデーション）<br>`messages.image_path` DBカラム<br>`resources/views/emails/new-message.blade.php`（画像URL表示対応済み） | — |
+| 有効化手順 | 取引詳細のメッセージフォームに `<input type="file">` を追加するだけで動作する | — |
+
+---
+
+---
+
+## 2026-11-16
+
+### フェーズ6: メッセージ・通知機能の実装
+| 項目 | 決定内容 | 理由 |
+|---|---|---|
+| メッセージスコープ | 取引ごとのスレッド（購入者↔出品者のみ） | 取引外のユーザーへの送信は MessagePolicy で 403 拒否 |
+| 既読管理 | 取引詳細ページを開いた時点で相手からの未読を一括既読に（`is_read` / `read_at`） | ポーリングや WebSocket 不要のシンプルな既読実装 |
+| メール通知 | NewMessageMail / LureSoldMail / TransactionStatusChangedMail / FavoriteLureMarkDownMail の 4 種 | 各通知の ON/OFF は `users.notification_settings`（JSON カラム）で管理 |
+| キュー方式 | ローカルは `QUEUE_CONNECTION=sync`、本番は `database` + `queue:work` 常駐 | ローカルは即時送信で Mailpit 確認が容易。本番は非同期でレスポンスを遅くしない |
+| 画像添付 UI | **非公開**（バックエンドコードは実装済み） | 現フェーズ不要と判断。`<input type="file">` を追加するだけで有効化可能 |
+
+### ログアウト URL 直打ち時の 419 エラー対策
+| 項目 | 決定内容 | 理由 |
+|---|---|---|
+| 問題 | ログアウト後に `/logout` を URL 直打ちすると 419 になる | ログアウトでセッションが破棄された後、CSRF ミドルウェアがトークンを検証できず 419 を返す |
+| 修正箇所 | `routes/auth.php` に `Route::get('logout', fn() => redirect('/'))` を追加（auth ミドルウェア外） | GET ルートを用意することでリダイレクトが先に処理され 419 を回避。ログイン状態に関係なくトップへ遷移する |
+| 既存対応との違い | 以前の対応（`navigation.blade.php` の `href="#"`）は UI 上の対策。今回は URL 直打ちへの防御 | 両方の対策が揃って初めて完全に防げる |
+
+### カラー「その他」送信時の color_id バリデーションエラー修正
+| 項目 | 決定内容 | 理由 |
+|---|---|---|
+| 問題 | カラーで「その他」を選択すると `color_id = 'other'`（文字列）が送信され、`integer` バリデーションで失敗する | セレクトボックスの `value="other"` がそのまま送信されていた |
+| 修正方法 | `StoreLureRequest` / `UpdateLureRequest` に `prepareForValidation()` を追加し、`color_id === 'other'` の場合は `null` に変換してからバリデーションを実行 | DB には `color_name_custom`（自由入力値）が保存されるため `color_id` は null で正しい |
+
+### アクション「その他」に自由入力欄を追加
+| 項目 | 決定内容 | 理由 |
+|---|---|---|
+| DB 変更 | `lures.action_custom VARCHAR(100) NULLABLE` カラムを追加（マイグレーション済み） | カラーの `color_name_custom` と同じパターンで対応 |
+| UI | アクションで「その他」を選択した時のみ入力欄を表示（Alpine.js `x-model="actionVal"` / `x-show="actionVal === 'other'"`) | カラーの「その他」実装と同じ仕組みで統一 |
+
+---
+
+---
+
+## 2026-11-24
+
+### 決済方式: Stripe検討 → PAY.JPに回帰
+| 項目 | 決定内容 | 理由 |
+|---|---|---|
+| 検討した変更 | PAY.JP → Stripe への移行 | Stripe の国際的な知名度・ドキュメントの充実 |
+| 結論 | **PAY.JPのまま継続** | Stripeは購入者からの集金は自動化できるが、**出品者への売上払い出し（振込）は Stripe Connect（追加機能）なしでは自動化不可**。Connect 導入は出品者全員に Stripe アカウント開設を要求するため初期リリースには不適 |
+| 返金の自動化 | PAY.JP v2 Checkout Session + Refund API で**自動化済み**（取引キャンセル時に `PayjpService::refundFlow()` が呼ばれる） | — |
+| 出品者への払い出し | 現時点は **手動振込**（WithdrawalRequest の申請を管理者が確認して振込） | ユーザー数が増えたタイミングで GMOあおぞらネット銀行 API による自動化を導入予定 |
+
+### 売上振込の自動化方針: GMOあおぞらネット銀行 API
+| 項目 | 決定内容 |
+|---|---|
+| 採用サービス | GMOあおぞらネット銀行 法人向け振込API（将来実装） |
+| 採用理由 | API利用料無償・テスト環境（sunabar）が審査不要で即日利用可能・RESTful API |
+| テスト環境 | **sunabar**（`https://api.sunabar.gmo-aozora.com/`）。GMOあおぞら口座保有者なら審査不要で利用可 |
+| 本番利用の前提 | 法人口座開設 + API接続申込 + 審査（目安: 2〜3ヶ月） |
+| 認証方式 | OAuth 2.0（client_id + client_secret → アクセストークン取得）。APIヘッダー: `x-access-token: {token}` |
+| 振込エンドポイント | `POST /corporation/v1/transfer/request` |
+| レスポンス仕様 | 即時は `resultCode: 2`（承認待ち）が返る。`振込依頼結果照会` APIで非同期確認が必要 |
+
+### bank_accounts テーブルの設計変更（将来実装時に対応）
+| 項目 | 決定内容 | 理由 |
+|---|---|---|
+| 追加カラム | `bank_code VARCHAR(4)`（金融機関コード）・`branch_code VARCHAR(3)`（支店コード） | GMOあおぞら振込APIは銀行名ではなくコードを必須パラメーターとするため |
+| 現状 | `bank_name`（銀行名テキスト）・`branch_name`（支店名テキスト）のみ保存 | ユーザー向け表示には名前が必要なため、コードと名前を両方保持する形に移行する |
+| 移行タイミング | GMOあおぞら API 実装時にマイグレーション追加 | 現時点では手動振込のため不要 |
+
+---
+
 ### 法的対応（リリース前に必要）
 | 対応事項 | 根拠 |
 |---|---|
