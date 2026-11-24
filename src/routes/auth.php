@@ -57,3 +57,8 @@ Route::middleware('auth')->group(function () {
     Route::post('logout', [AuthenticatedSessionController::class, 'destroy'])
         ->name('logout');
 });
+
+// GETでアクセスされた場合のフォールバック（URL直打ち・ブラウザバック対策）
+Route::get('logout', function () {
+    return redirect('/');
+});

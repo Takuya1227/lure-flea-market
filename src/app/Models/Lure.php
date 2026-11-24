@@ -18,7 +18,7 @@ class Lure extends Model
         'category', 'lure_type', 'condition',
         'is_handmade', 'is_discontinued', 'is_limited',
         'color_id', 'color_name_custom', 'size_mm', 'weight_g',
-        'material', 'action', 'buoyancy', 'ranges', 'video_path',
+        'material', 'action', 'action_custom', 'buoyancy', 'ranges', 'video_path',
         'hook_size', 'hook_condition', 'accessories',
         'category_attributes',
         'description', 'price',

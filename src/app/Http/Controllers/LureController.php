@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\StoreLureRequest;
 use App\Http\Requests\UpdateLureRequest;
+use App\Mail\FavoriteLureMarkDownMail;
 use App\Models\Brand;
 use App\Models\Color;
 use App\Models\Favorite;
@@ -13,6 +14,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 
@@ -223,7 +225,27 @@ class LureController extends Controller
             'price.lt' => '値下げ後の価格は現在の価格より低くしてください。',
         ]);
 
-        $lure->update(['price' => $request->price]);
+        $oldPrice = $lure->price;
+        $newPrice = (int) $request->price;
+
+        $lure->update(['price' => $newPrice]);
+
+        // お気に入り登録ユーザーへ値下げ通知メールを送信（通知設定ONのユーザーのみ）
+        $lure->favorites()
+            ->with('user')
+            ->get()
+            ->pluck('user')
+            ->filter(fn ($user) => $user !== null)
+            ->each(function ($user) use ($lure, $oldPrice, $newPrice) {
+                $settings = $user->notification_settings ?? [];
+                $priceChangedEnabled = $settings['price_changed'] ?? true;
+
+                if ($priceChangedEnabled) {
+                    Mail::to($user->email)->queue(
+                        new FavoriteLureMarkDownMail($lure, $user, $oldPrice, $newPrice)
+                    );
+                }
+            });
 
         return back()->with('success', '価格を値下げしました。');
     }

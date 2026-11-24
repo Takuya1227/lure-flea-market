@@ -243,7 +243,8 @@
     <div class="grid grid-cols-2 gap-4">
         <div>
             <label class="block text-sm text-gray-600 mb-1">アクション</label>
-            <select name="action" class="w-full border-gray-300 rounded-md text-sm">
+            <select name="action" class="w-full border-gray-300 rounded-md text-sm"
+                    x-model="actionVal">
                 <option value="">--</option>
                 @foreach ([
                     'wobbling' => 'ウォブリング', 'rolling' => 'ローリング',
@@ -253,6 +254,11 @@
                     <option value="{{ $val }}" {{ old('action', $lure->action ?? '') === $val ? 'selected' : '' }}>{{ $label }}</option>
                 @endforeach
             </select>
+            <input type="text" name="action_custom"
+                   placeholder="アクション名を入力"
+                   value="{{ old('action_custom', $lure->action_custom ?? '') }}"
+                   x-show="actionVal === 'other'"
+                   class="mt-2 w-full border-gray-300 rounded-md text-sm">
         </div>
         <div>
             <label class="block text-sm text-gray-600 mb-1">浮力</label>
@@ -586,6 +592,7 @@ function lureForm(initialCategory) {
         category: initialCategory || '{{ old('category', $lure->category ?? '') }}',
         brandId: '{{ old('brand_id', $lure->brand_id ?? '') }}',
         colorId: '{{ old('color_id', $lure->color_id ?? '') }}',
+        actionVal: '{{ old('action', $lure->action ?? '') }}',
         isHandmade: '{{ old('is_handmade', $lure->is_handmade ?? true) ? '1' : '0' }}',
     };
 }

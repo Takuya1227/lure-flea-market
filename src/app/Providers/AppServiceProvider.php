@@ -23,5 +23,6 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(\App\Models\Lure::class, \App\Policies\LurePolicy::class);
         Gate::policy(\App\Models\Transaction::class, \App\Policies\TransactionPolicy::class);
         Gate::policy(\App\Models\BankAccount::class, \App\Policies\BankAccountPolicy::class);
+        Gate::policy(\App\Models\Message::class, \App\Policies\MessagePolicy::class);
     }
 }

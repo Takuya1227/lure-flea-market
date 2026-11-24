@@ -234,6 +234,10 @@
                        class="flex items-center gap-2 p-3 rounded-lg border border-gray-200 hover:bg-gray-50 text-sm text-gray-700 transition">
                         振込申請
                     </a>
+                    <a href="{{ route('mypage.notifications.edit') }}"
+                       class="flex items-center gap-2 p-3 rounded-lg border border-gray-200 hover:bg-gray-50 text-sm text-gray-700 transition">
+                        通知設定
+                    </a>
                 </div>
             </div>
 

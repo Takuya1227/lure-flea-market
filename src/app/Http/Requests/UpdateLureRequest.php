@@ -11,6 +11,13 @@ class UpdateLureRequest extends FormRequest
         return true;
     }
 
+    protected function prepareForValidation(): void
+    {
+        if ($this->input('color_id') === 'other') {
+            $this->merge(['color_id' => null]);
+        }
+    }
+
     public function rules(): array
     {
         $isDraft = $this->input('form_action') === 'draft';
@@ -53,6 +60,7 @@ class UpdateLureRequest extends FormRequest
             'weight_g'            => ['nullable', 'numeric', 'min:0.1', 'max:9999.9'],
             'material'            => ['nullable', 'in:plastic,wood,metal,rubber,other'],
             'action'              => ['nullable', 'in:wobbling,rolling,wobble_and_roll,slide,i_shaped,no_action,other'],
+            'action_custom'       => ['nullable', 'string', 'max:100'],
             'buoyancy'            => ['nullable', 'in:floating,suspending,sinking'],
             'ranges'              => ['nullable', 'array'],
             'ranges.*'            => ['in:surface,shallow,middle,deep,bottom'],

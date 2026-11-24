@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\StorePurchaseRequest;
+use App\Mail\LureSoldMail;
+use App\Mail\TransactionStatusChangedMail;
 use App\Models\Lure;
 use App\Models\Payment;
 use App\Models\ShippingAddress;
@@ -13,6 +15,7 @@ use PAYJPV2\Model\CheckoutSessionStatus;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\View\View;
 
 class TransactionController extends Controller
@@ -201,7 +204,13 @@ class TransactionController extends Controller
     {
         $this->authorize('view', $transaction);
 
-        $transaction->load(['lure.images', 'buyer', 'seller', 'shippingAddress', 'payment']);
+        $transaction->load(['lure.images', 'buyer', 'seller', 'shippingAddress', 'payment', 'messages.sender']);
+
+        // 相手から届いた未読メッセージを既読にする
+        $transaction->messages()
+            ->where('sender_id', '!=', auth()->id())
+            ->where('is_read', false)
+            ->update(['is_read' => true, 'read_at' => now()]);
 
         return view('transactions.show', compact('transaction'));
     }
@@ -272,9 +281,34 @@ class TransactionController extends Controller
                     abort(400);
             }
 
+            // ステータス変更通知メール送信（通知設定ONのユーザーのみ）
+            $this->sendStatusChangedMail($transaction);
+
             return redirect()->route('transactions.show', $transaction)
                 ->with('success', 'ステータスを更新しました。');
         });
+    }
+
+    /**
+     * ステータス変更通知メールを取引当事者（相手方）へ送信
+     */
+    private function sendStatusChangedMail(Transaction $transaction): void
+    {
+        $statusLabel = $transaction->statusLabel;
+
+        $recipients = [
+            $transaction->buyer,
+            $transaction->seller,
+        ];
+
+        foreach ($recipients as $recipient) {
+            $settings = $recipient->notification_settings ?? [];
+            if ($settings['transaction_status'] ?? true) {
+                Mail::to($recipient->email)->queue(
+                    new TransactionStatusChangedMail($transaction, $recipient, $statusLabel)
+                );
+            }
+        }
     }
 
     // DB上の取引・商品・出品者を paid 状態に更新する
@@ -289,6 +323,13 @@ class TransactionController extends Controller
         ]);
 
         $lure->update(['status' => 'sold', 'sold_at' => now()]);
+
+        // 商品売れた通知メールを出品者へ送信（通知設定ONの場合のみ）
+        $seller = $transaction->seller;
+        $sellerSettings = $seller->notification_settings ?? [];
+        if ($sellerSettings['lure_sold'] ?? true) {
+            Mail::to($seller->email)->queue(new LureSoldMail($transaction->load('lure')));
+        }
 
         return redirect()->route('transactions.show', $transaction)
             ->with('success', '購入が完了しました。');

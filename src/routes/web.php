@@ -3,7 +3,9 @@
 use App\Http\Controllers\BankAccountController;
 use App\Http\Controllers\FavoriteController;
 use App\Http\Controllers\LureController;
+use App\Http\Controllers\MessageController;
 use App\Http\Controllers\MyPageController;
+use App\Http\Controllers\NotificationSettingController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\SearchController;
 use App\Http\Controllers\ShippingAddressController;
@@ -82,6 +84,15 @@ Route::middleware('auth')->group(function () {
     Route::get('/withdrawals', [WithdrawalController::class, 'index'])->name('withdrawals.index');
     Route::get('/withdrawals/create', [WithdrawalController::class, 'create'])->name('withdrawals.create');
     Route::post('/withdrawals', [WithdrawalController::class, 'store'])->name('withdrawals.store');
+
+    // 取引内メッセージ（throttle: 60分間に30回まで）
+    Route::post('/transactions/{transaction}/messages', [MessageController::class, 'store'])
+        ->middleware('throttle:30,60')
+        ->name('messages.store');
+
+    // 通知設定
+    Route::get('/mypage/notifications', [NotificationSettingController::class, 'edit'])->name('mypage.notifications.edit');
+    Route::patch('/mypage/notifications', [NotificationSettingController::class, 'update'])->name('mypage.notifications.update');
 });
 
 // ----- 認証不要の動的ルート（固定パスより後に登録する必要がある） -----

@@ -165,6 +165,98 @@
                 <p class="text-sm text-gray-500">{{ $addr->phone_number }}</p>
             </div>
 
+            {{-- メッセージスレッド --}}
+            @if (in_array($transaction->status, ['paid', 'shipped', 'review_pending', 'completed', 'disputed']))
+                <div class="bg-white shadow rounded-lg">
+                    <div class="px-5 py-4 border-b border-gray-100">
+                        <h3 class="text-sm font-medium text-gray-900">取引メッセージ</h3>
+                    </div>
+
+                    {{-- メッセージ一覧 --}}
+                    <div class="p-4 space-y-3 max-h-96 overflow-y-auto" id="message-list">
+                        @forelse ($transaction->messages as $msg)
+                            @php
+                                $isMine = $msg->sender_id === auth()->id();
+                            @endphp
+                            <div class="flex {{ $isMine ? 'justify-end' : 'justify-start' }} gap-2">
+                                {{-- 相手アバター（左側） --}}
+                                @unless ($isMine)
+                                    <div class="w-8 h-8 rounded-full bg-gray-200 flex items-center justify-center text-xs font-bold text-gray-500 flex-shrink-0 mt-1">
+                                        {{ mb_substr($msg->sender->display_name, 0, 1) }}
+                                    </div>
+                                @endunless
+
+                                <div class="max-w-xs lg:max-w-sm">
+                                    {{-- メッセージバブル --}}
+                                    <div @class([
+                                        'px-4 py-2 rounded-2xl text-sm break-words',
+                                        'bg-blue-500 text-white rounded-br-sm'  => $isMine,
+                                        'bg-gray-100 text-gray-900 rounded-bl-sm' => !$isMine,
+                                    ])>
+                                        @if ($msg->body)
+                                            {{-- {{ }} でXSSを防ぐ --}}
+                                            <p class="whitespace-pre-wrap">{{ $msg->body }}</p>
+                                        @endif
+                                        @if ($msg->image_path)
+                                            <img src="{{ Storage::disk('public')->url($msg->image_path) }}"
+                                                 alt="添付画像"
+                                                 class="mt-1 max-w-full rounded-lg cursor-pointer"
+                                                 @click="$el.requestFullscreen?.()">
+                                        @endif
+                                    </div>
+                                    {{-- タイムスタンプ・既読 --}}
+                                    <div @class([
+                                        'text-xs text-gray-400 mt-0.5',
+                                        'text-right' => $isMine,
+                                        'text-left'  => !$isMine,
+                                    ])>
+                                        {{ $msg->created_at->format('m/d H:i') }}
+                                        @if ($isMine && $msg->is_read)
+                                            <span class="text-blue-400">既読</span>
+                                        @endif
+                                    </div>
+                                </div>
+
+                                {{-- 自分アバター（右側） --}}
+                                @if ($isMine)
+                                    <div class="w-8 h-8 rounded-full bg-blue-100 flex items-center justify-center text-xs font-bold text-blue-600 flex-shrink-0 mt-1">
+                                        {{ mb_substr($msg->sender->display_name, 0, 1) }}
+                                    </div>
+                                @endif
+                            </div>
+                        @empty
+                            <p class="text-center text-sm text-gray-400 py-4">まだメッセージはありません</p>
+                        @endforelse
+                    </div>
+
+                    {{-- メッセージ送信フォーム --}}
+                    @if (!in_array($transaction->status, ['completed', 'cancelled', 'disputed']))
+                        <div class="px-4 pb-4 pt-2 border-t border-gray-100">
+                            <form action="{{ route('messages.store', $transaction) }}" method="POST">
+                                @csrf
+
+                                <div class="flex flex-col gap-2">
+                                    <textarea name="body"
+                                              rows="2"
+                                              placeholder="メッセージを入力..."
+                                              class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400 resize-none @error('body') border-red-400 @enderror">{{ old('body') }}</textarea>
+                                    @error('body')
+                                        <p class="text-xs text-red-500">{{ $message }}</p>
+                                    @enderror
+
+                                    <div class="flex justify-end">
+                                        <button type="submit"
+                                                class="px-4 py-1.5 bg-blue-500 hover:bg-blue-600 text-white text-sm font-medium rounded-lg transition">
+                                            送信
+                                        </button>
+                                    </div>
+                                </div>
+                            </form>
+                        </div>
+                    @endif
+                </div>
+            @endif
+
             {{-- アクションボタン --}}
 
             <div class="space-y-3">

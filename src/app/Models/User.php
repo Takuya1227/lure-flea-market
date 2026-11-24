@@ -27,6 +27,7 @@ class User extends Authenticatable implements MustVerifyEmail
         'password',
         'profile_image_path',
         'bio',
+        'notification_settings',
     ];
 
     protected $hidden = [
@@ -37,11 +38,12 @@ class User extends Authenticatable implements MustVerifyEmail
     protected function casts(): array
     {
         return [
-            'email_verified_at'   => 'datetime',
-            'identity_verified_at' => 'datetime',
-            'password'            => 'hashed',
-            'is_banned'           => 'boolean',
-            'rating_avg'          => 'float',
+            'email_verified_at'     => 'datetime',
+            'identity_verified_at'  => 'datetime',
+            'password'              => 'hashed',
+            'is_banned'             => 'boolean',
+            'rating_avg'            => 'float',
+            'notification_settings' => 'array',
         ];
     }
 
